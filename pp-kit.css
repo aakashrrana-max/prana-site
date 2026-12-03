@@ -92,3 +92,6 @@ body[data-svc] .card .ic{display:none}
 @media(max-width:520px){.pk-q{grid-template-columns:1fr}.pk-q b{justify-self:start;white-space:normal}}
 
 .pk-reasons{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.pk-reasons a{display:block;text-align:center;background:#fff;border:1px solid rgba(10,10,11,.14);border-radius:14px;padding:16px 10px;font-weight:700;font-size:15px;color:#0A0A0B;text-decoration:none}.pk-reasons a small{display:block;font-weight:500;font-size:12.5px;color:#5b5b60;margin-top:3px}@media(max-width:760px){.pk-reasons{grid-template-columns:1fr 1fr}}
+
+/* single-column offer card when no illustration */
+.pk-top.pk-one{grid-template-columns:1fr;max-width:640px}

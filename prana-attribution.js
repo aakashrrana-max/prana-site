@@ -119,7 +119,36 @@
     return '?' + (base ? base + '&' : '') + keys.map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(add[k]); }).join('&');
   }
 
-  var api = { version: VERSION, _pure: { httpsTarget: httpsTarget, parseQuery: parseQuery, restoreQuery: restoreQuery, merge: merge, hiddenFields: hiddenFields, withParams: withParams, snapshot: snapshot, hasTouch: hasTouch } };
+  /* ---------- WhatsApp source note ----------
+     WhatsApp drops every URL parameter, so a website visitor who taps a WhatsApp button used to reach GoHighLevel with no source.
+     This adds a short plain-words note to the message they send, e.g. "(I found you on ChatGPT)". GHL tags the lead from that wording: do not change the notes without changing the GHL workflow. */
+  function sourceKind(st) {
+    var t = st && (st.lt || st.ft); if (!t || !t.source || t.source === '(direct)') return 'website';
+    var s = String(t.source).toLowerCase(), paid = /cpc|ppc|paid/.test(String(t.medium).toLowerCase());
+    if (/chatgpt|openai/.test(s)) return 'chatgpt';
+    if (/perplexity|claude|gemini|copilot/.test(s)) return 'ai';
+    if (/google/.test(s)) return paid ? 'google_ad' : 'google';
+    if (/instagram|^ig$/.test(s)) return paid && t.campaign ? 'instagram_ad' : 'instagram';
+    if (/facebook|^fb$|^meta$/.test(s)) return paid && t.campaign ? 'facebook_ad' : 'facebook';   // a bare fbclid is also on unpaid posts, so an ad needs a campaign name
+    return 'website';
+  }
+  var NOTES = {
+    en: { google_ad: 'I saw your Google ad', google: 'I found you on Google', chatgpt: 'I found you on ChatGPT', ai: 'I found you with an AI assistant', instagram_ad: 'I saw your Instagram ad', instagram: 'I found you on Instagram',
+          facebook_ad: 'I saw your Facebook ad', facebook: 'I found you on Facebook', website: 'I am on your website' },
+    es: { google_ad: 'Vi su anuncio en Google', google: 'Los encontr\u00e9 en Google', chatgpt: 'Los encontr\u00e9 en ChatGPT', ai: 'Los encontr\u00e9 con un asistente de IA', instagram_ad: 'Vi su anuncio en Instagram', instagram: 'Los encontr\u00e9 en Instagram',
+          facebook_ad: 'Vi su anuncio en Facebook', facebook: 'Los encontr\u00e9 en Facebook', website: 'Estoy en su p\u00e1gina web' }
+  };
+  /* wa.me / api.whatsapp.com link -> same link with the note added to its text. Pure. Never adds it twice. */
+  function whatsappHref(href, st, lang) {
+    var es = /^es/i.test(lang || ''), note = '(' + NOTES[es ? 'es' : 'en'][sourceKind(st)] + ')';
+    var i = href.indexOf('?'), base = i < 0 ? href : href.slice(0, i), parts = i < 0 ? [] : href.slice(i + 1).split('&'), text = '', rest = [];
+    parts.forEach(function (kv) { if (/^text=/i.test(kv)) { try { text = decodeURIComponent(kv.slice(5).replace(/\+/g, ' ')); } catch (e) { text = ''; } } else if (kv) rest.push(kv); });
+    if (!text) text = es ? 'Hola Prana Dental' : 'Hi Prana Dental';
+    if (text.indexOf(note) < 0) text += ' ' + note;
+    return base + '?' + rest.concat('text=' + encodeURIComponent(text)).join('&');
+  }
+
+  var api = { version: VERSION, _pure: { sourceKind: sourceKind, whatsappHref: whatsappHref, httpsTarget: httpsTarget, parseQuery: parseQuery, restoreQuery: restoreQuery, merge: merge, hiddenFields: hiddenFields, withParams: withParams, snapshot: snapshot, hasTouch: hasTouch } };
 
   /* ---------- browser glue (only runs where document exists) ---------- */
   function rootDomain(h) { var p = h.split('.'); return p.length > 2 ? p.slice(-2).join('.') : h; }
@@ -139,6 +168,12 @@
       var next = withParams(fr.getAttribute('src'), f); if (next !== fr.getAttribute('src')) fr.setAttribute('src', next);
     });
   }
+  function noteWhatsapp(e) {
+    try {
+      var a = e.target && e.target.closest ? e.target.closest('a[href*="wa.me/17865790521"], a[href*="api.whatsapp.com/send"]') : null; if (!a || !api.state) return;
+      var next = whatsappHref(a.getAttribute('href'), api.state, document.documentElement.lang); if (next !== a.getAttribute('href')) a.setAttribute('href', next);
+    } catch (err) { /* never block the tap */ }
+  }
   function init() {
     try {
       if (root.PRANA_ATTR_CONSENT === false) return;                    // site can gate storage on a consent banner
@@ -152,6 +187,7 @@
     } catch (e) { /* never break the page */ }
   }
   root. PranaAttribution = api;
+  if (typeof document !== 'undefined' && document.addEventListener) { document.addEventListener('pointerdown', noteWhatsapp, true); document.addEventListener('click', noteWhatsapp, true); }
   try { if (typeof location !== 'undefined') { var ht = httpsTarget(location); if (ht) { location.replace(ht); return; } } } catch (e) {}
   if (typeof document !== 'undefined' && document.addEventListener) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

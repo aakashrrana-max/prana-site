@@ -148,7 +148,14 @@
     return base + '?' + rest.concat('text=' + encodeURIComponent(text)).join('&');
   }
 
-  var api = { version: VERSION, _pure: { sourceKind: sourceKind, whatsappHref: whatsappHref, httpsTarget: httpsTarget, parseQuery: parseQuery, restoreQuery: restoreQuery, merge: merge, hiddenFields: hiddenFields, withParams: withParams, snapshot: snapshot, hasTouch: hasTouch } };
+  /* Same note for "Text us" buttons: sms:+17865790521 -> opens the text app with a short greeting and the note. Pure. Leaves links that already carry a body alone. */
+  function smsHref(href, st, lang) {
+    if (/body=/i.test(href)) return href;
+    var es = /^es/i.test(lang || ''), text = (es ? 'Hola Prana Dental' : 'Hi Prana Dental') + ' (' + NOTES[es ? 'es' : 'en'][sourceKind(st)] + ')';
+    return href.split(/[?&;]/)[0] + '?&body=' + encodeURIComponent(text);   // "?&" opens correctly on both iPhone and Android
+  }
+
+  var api = { version: VERSION, _pure: { sourceKind: sourceKind, whatsappHref: whatsappHref, smsHref: smsHref, httpsTarget: httpsTarget, parseQuery: parseQuery, restoreQuery: restoreQuery, merge: merge, hiddenFields: hiddenFields, withParams: withParams, snapshot: snapshot, hasTouch: hasTouch } };
 
   /* ---------- browser glue (only runs where document exists) ---------- */
   function rootDomain(h) { var p = h.split('.'); return p.length > 2 ? p.slice(-2).join('.') : h; }
@@ -170,8 +177,8 @@
   }
   function noteWhatsapp(e) {
     try {
-      var a = e.target && e.target.closest ? e.target.closest('a[href*="wa.me/17865790521"], a[href*="api.whatsapp.com/send"]') : null; if (!a || !api.state) return;
-      var next = whatsappHref(a.getAttribute('href'), api.state, document.documentElement.lang); if (next !== a.getAttribute('href')) a.setAttribute('href', next);
+      var a = e.target && e.target.closest ? e.target.closest('a[href*="wa.me/17865790521"], a[href*="api.whatsapp.com/send"], a[href^="sms:+17865790521"]') : null; if (!a || !api.state) return;
+      var href = a.getAttribute('href'), next = (/^sms:/i.test(href) ? smsHref : whatsappHref)(href, api.state, document.documentElement.lang); if (next !== a.getAttribute('href')) a.setAttribute('href', next);
     } catch (err) { /* never block the tap */ }
   }
   function init() {

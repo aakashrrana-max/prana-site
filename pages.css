@@ -41,3 +41,6 @@ footer a{color:rgba(255,255,255,.8)}
 .foot-links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:14px}
 .crumb{font-size:13px;color:var(--muted);margin-bottom:10px}
 .crumb a{color:var(--gold)}
+
+@media(max-width:760px){.nav .nav-r .call{display:none}}
+@media(max-width:760px){.nav .nav-r .btn{white-space:nowrap;padding:10px 14px;font-size:13px}}
